@@ -23,13 +23,13 @@
 %% Choose which tasks to run
 run_T1 = false;
 run_T2 = false;
-run_T3 = true;
-run_T4 = false;
+run_T3 = false;
+run_T4 = true;
 run_T5 = false;
 
 % Choices from T2 and T3 (set these by hand once decided)
 Nx_chosen = 200;
-dt_chosen = 0.005;   % fill in after T3
+dt_chosen = 0.000625;   % fill in after T3
 
 %=============================T1==============================
 if run_T1
@@ -93,6 +93,7 @@ end
 
 
 %============================T3================================
+
 %% T3: Time step sensitivity
 if run_T3
 
@@ -140,6 +141,50 @@ if run_T3
     disp(table(dt_list, time_dt, 'VariableNames', {'dt', 'run_time_s'}))
 
 end
+
+
+%==============================T4==============================
+%% T4: Influence of the Peclet number
+if run_T4
+
+    % Grid and time step are the ones chosen in T2 and T3.
+    % Only Pe changes, so any difference between runs is physical.
+
+    T4{1} = run_sim(Nx_chosen, dt_chosen, 1,  1.0);   % Pe = 1
+    T4{2} = run_sim(Nx_chosen, dt_chosen, 5,  1.0);   % Pe = 5
+    T4{3} = run_sim(Nx_chosen, dt_chosen, 10, 1.0);   % Pe = 10
+
+    % ---------- Display results ----------
+    Pe_list = [1 5 10];
+
+    for p = 1:3
+
+        % Centreline profiles at each time
+        C1 = T4{p}.C_025(T4{p}.j_mid, :);
+        C2 = T4{p}.C_050(T4{p}.j_mid, :);
+        C3 = T4{p}.C_100(T4{p}.j_mid, :);
+
+        % Peak value and its position along the centreline
+        [peak1, i1] = max(C1);
+        [peak2, i2] = max(C2);
+        [peak3, i3] = max(C3);
+
+        % Fraction of solute remaining (+1 because M_frac(1) is t = 0)
+        M1 = T4{p}.M_frac(round(0.25/dt_chosen) + 1);
+        M2 = T4{p}.M_frac(round(0.50/dt_chosen) + 1);
+        M3 = T4{p}.M_frac(end);
+
+        fprintf('\nPe = %d\n', Pe_list(p));
+        fprintf('               t = 0.25   t = 0.50   t = 1.00\n');
+        fprintf('Peak C         %8.4f   %8.4f   %8.4f\n', peak1, peak2, peak3);
+        fprintf('x of peak      %8.3f   %8.3f   %8.3f\n', T4{p}.x(i1), T4{p}.x(i2), T4{p}.x(i3));
+        fprintf('M/M0           %8.4f   %8.4f   %8.4f\n', M1, M2, M3);
+
+    end
+
+end
+
+
 
 
 
