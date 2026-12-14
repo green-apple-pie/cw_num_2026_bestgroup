@@ -1,4 +1,4 @@
-clear;clc;close all;
+%clear;clc;close all;
 
 % Group members: [Full name 1], [Full name 2], [Full name 3]
 
@@ -20,12 +20,78 @@ clear;clc;close all;
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%% Test run: Pe = 1, 50 x 10 grid, dt = 0.005, omega = 1
-res = run_sim(50, 0.005, 1, 1.0);
+%% Choose which tasks to run
+run_T1 = false;
+run_T2 = true;
+run_T3 = false;
+run_T4 = false;
+run_T5 = false;
 
-fprintf('Run time        = %.3f s\n', res.run_time);
-fprintf('Mass remaining  = %.4f\n', res.M_frac(end));
-fprintf('Peak at t=0.25  = %.4f\n', max(res.C_025(:)));
+% Choices from T2 and T3 (set these by hand once decided)
+Nx_chosen = 200;
+dt_chosen = 0.005;   % fill in after T3
+
+
+if run_T1
+    %% T1: Test run: Pe = 1, 50 x 10 grid, dt = 0.005, omega = 1
+    res = run_sim(50, 0.005, 1, 1.0);
+
+    fprintf('Run time        = %.3f s\n', res.run_time);
+    fprintf('Mass remaining  = %.4f\n', res.M_frac(end));
+    fprintf('Peak at t=0.25  = %.4f\n', max(res.C_025(:)));
+end
+
+if run_T2
+    %% T2 Part 1 (A): Run the three smaller grids
+    T2{1} = run_sim(50,  0.005, 1, 1.0);   % grid 50 x 10,  h = 0.1
+    T2{2} = run_sim(100, 0.005, 1, 1.0);   % grid 100 x 20, h = 0.05
+    T2{3} = run_sim(200, 0.005, 1, 1.0);   % grid 200 x 40, h = 0.025
+
+    %% T2 Part 1 (B): Run the finest grid (slow)
+    T2{4} = run_sim(400, 0.005, 1, 1.0);   % grid 400 x 80, h = 0.0125
+
+    %% T2 Part 2: Relative difference between successive grids (equation 14)
+    E_grid = zeros(3,1);   % relative difference (%) for each grid pair
+    h_pair = zeros(3,1);   % grid spacing of the FINER grid in each pair
+
+    for k = 1:3
+
+        % Centreline profile at t* = 0.25 on the coarser grid
+        C_coarse = T2{k}.C_025(T2{k}.j_mid, :);
+
+        % Centreline profile on the finer grid, taking every second node
+        % so it lines up with the coarse grid's x positions
+        C_fine = T2{k+1}.C_025(T2{k+1}.j_mid, 1:2:end);
+
+        % Equation (14)
+        E_grid(k) = sum(abs(C_fine - C_coarse)) / sum(abs(C_fine)) * 100;
+
+        % The brief asks to plot E against the finer grid's spacing
+        h_pair(k) = T2{k+1}.h;
+
+    end
+
+    %% T2 Part 3: Grid spacing and computational time for all four grids
+
+    h_grid    = zeros(4,1);   % grid spacing of each grid
+    time_grid = zeros(4,1);   % run time to reach t* = 1 (seconds)
+
+    for k = 1:4
+        h_grid(k)    = T2{k}.h;
+        time_grid(k) = T2{k}.run_time;
+    end
+
+    %% T2 Part 4: Display results for discussion
+    disp('T2: Relative difference between successive grids')
+    disp(table(h_pair, E_grid, 'VariableNames', {'h_finer', 'E_percent'}))
+
+    disp('T2: Computational time for each grid')
+    disp(table(h_grid, time_grid, 'VariableNames', {'h', 'run_time_s'}))
+end
+
+
+
+
 
 
 
@@ -256,4 +322,12 @@ function res = run_sim(Nx, dt, Pe, omega)
     res.total_iter = sum(iter_count);
     res.run_time   = run_time;
 
+
+    % Print progress every 10% of the run
+        if mod(n, round(nt/10)) == 0
+            fprintf('  Nx = %d, dt = %g, Pe = %g, omega = %g: %3.0f%% done\n', ...
+                    Nx, dt, Pe, omega, 100*n/nt);
+        end
 end
+
+
