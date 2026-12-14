@@ -22,8 +22,8 @@
 
 %% Choose which tasks to run
 run_T1 = false;
-run_T2 = true;
-run_T3 = false;
+run_T2 = false;
+run_T3 = true;
 run_T4 = false;
 run_T5 = false;
 
@@ -31,7 +31,7 @@ run_T5 = false;
 Nx_chosen = 200;
 dt_chosen = 0.005;   % fill in after T3
 
-
+%=============================T1==============================
 if run_T1
     %% T1: Test run: Pe = 1, 50 x 10 grid, dt = 0.005, omega = 1
     res = run_sim(50, 0.005, 1, 1.0);
@@ -41,6 +41,8 @@ if run_T1
     fprintf('Peak at t=0.25  = %.4f\n', max(res.C_025(:)));
 end
 
+
+%=============================T2==============================
 if run_T2
     %% T2 Part 1 (A): Run the three smaller grids
     T2{1} = run_sim(50,  0.005, 1, 1.0);   % grid 50 x 10,  h = 0.1
@@ -90,11 +92,54 @@ if run_T2
 end
 
 
+%============================T3================================
+%% T3: Time step sensitivity
+if run_T3
 
+    %% T3 Part 1: Run the simulation with four time steps
+    % Only dt changes; the grid is the one chosen in T2.
 
+    T3{1} = run_sim(Nx_chosen, 0.005,    1, 1.0);   % dt = 0.005    (200 steps)
+    T3{2} = run_sim(Nx_chosen, 0.0025,   1, 1.0);   % dt = 0.0025   (400 steps)
+    T3{3} = run_sim(Nx_chosen, 0.00125,  1, 1.0);   % dt = 0.00125  (800 steps)
+    T3{4} = run_sim(Nx_chosen, 0.000625, 1, 1.0);   % dt = 0.000625 (1600 steps) - reference
 
+    %% T3 Part 2: Relative difference against the reference time step (equation 15)
 
+    dt_list = [0.005; 0.0025; 0.00125; 0.000625];
 
+    % Reference centreline profile at t* = 0.25 (smallest time step)
+    C_ref = T3{4}.C_025(T3{4}.j_mid, :);
+
+    E_time = zeros(3,1);   % relative difference (%) for the three larger time steps
+
+    for k = 1:3
+
+        % Centreline profile at t* = 0.25 for this time step
+        C_k = T3{k}.C_025(T3{k}.j_mid, :);
+
+        % Equation (15)
+        E_time(k) = sum(abs(C_k - C_ref)) / sum(abs(C_ref)) * 100;
+
+    end
+    
+    %% T3 Part 3: Computational time for all four time steps
+
+    time_dt = zeros(4,1);   % run time to reach t* = 1 (seconds)
+
+    for k = 1:4
+        time_dt(k) = T3{k}.run_time;
+    end
+
+        %% T3 Part 4: Display results for discussion
+
+    disp('T3: Relative difference against the reference time step')
+    disp(table(dt_list(1:3), E_time, 'VariableNames', {'dt', 'E_time_percent'}))
+
+    disp('T3: Computational time for each time step')
+    disp(table(dt_list, time_dt, 'VariableNames', {'dt', 'run_time_s'}))
+
+end
 
 
 
